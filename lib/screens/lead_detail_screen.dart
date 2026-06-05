@@ -3,7 +3,6 @@ import '../data/lead_store.dart';
 
 const _userOptions = ['Alice', 'Bob', 'Carol', 'David', 'Eva'];
 
-
 class LeadDetailScreen extends StatefulWidget {
   final String leadName;
   final String? initialAssignedTo;
@@ -387,7 +386,6 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-
                     // Duration card
                     _FormCard(
                       title: 'Lead Duration',
@@ -428,7 +426,6 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 28),
-
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
