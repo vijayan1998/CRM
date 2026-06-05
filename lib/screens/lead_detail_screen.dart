@@ -3,6 +3,7 @@ import '../data/lead_store.dart';
 
 const _userOptions = ['Alice', 'Bob', 'Carol', 'David', 'Eva'];
 
+
 class LeadDetailScreen extends StatefulWidget {
   final String leadName;
   final String? initialAssignedTo;
@@ -24,26 +25,45 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
   DateTime? _startDate;
   DateTime? _endDate;
 
+  final List<String> _selectedTasks = [];
+  final List<String> _availableTaskOptions = [];
+  final _newTaskController = TextEditingController();
+
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.leadName);
-    _selectedUsers =
-        widget.initialAssignedTo != null ? [widget.initialAssignedTo!] : [];
+    _selectedUsers = widget.initialAssignedTo != null
+        ? [widget.initialAssignedTo!]
+        : [];
   }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _newTaskController.dispose();
     super.dispose();
+  }
+
+  void _addCustomTask() {
+    final task = _newTaskController.text.trim();
+    if (task.isEmpty) return;
+    setState(() {
+      if (!_availableTaskOptions.contains(task)) {
+        _availableTaskOptions.add(task);
+      }
+      if (!_selectedTasks.contains(task)) {
+        _selectedTasks.add(task);
+      }
+      _newTaskController.clear();
+    });
   }
 
   Future<void> _pickDate({required bool isStart}) async {
     final initial = isStart
         ? (_startDate ?? DateTime.now())
         : (_endDate ?? (_startDate ?? DateTime.now()));
-    final firstDate =
-        isStart ? DateTime(2020) : (_startDate ?? DateTime(2020));
+    final firstDate = isStart ? DateTime(2020) : (_startDate ?? DateTime(2020));
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
@@ -63,6 +83,10 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
 
   void _onSave() {
     if (!_formKey.currentState!.validate()) return;
+    if (_selectedTasks.isEmpty) {
+      _showError('Please select at least one task.');
+      return;
+    }
     if (_selectedUsers.isEmpty) {
       _showError('Please assign at least one user.');
       return;
@@ -78,6 +102,7 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
     LeadStore.instance.add(
       SavedLead(
         name: _nameController.text.trim(),
+        tasks: List<String>.from(_selectedTasks),
         assignedUsers: List<String>.from(_selectedUsers),
         startDate: _startDate!,
         endDate: _endDate!,
@@ -117,7 +142,6 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
       backgroundColor: theme.colorScheme.surfaceContainerLow,
       body: CustomScrollView(
         slivers: [
-          // ── Gradient header ──────────────────────────────────────
           SliverAppBar(
             expandedHeight: 140,
             pinned: true,
@@ -126,12 +150,18 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
             actions: [
               TextButton.icon(
                 onPressed: _onSave,
-                icon: Icon(Icons.check_rounded,
-                    color: theme.colorScheme.onPrimary, size: 18),
-                label: Text('Save',
-                    style: TextStyle(
-                        color: theme.colorScheme.onPrimary,
-                        fontWeight: FontWeight.bold)),
+                icon: Icon(
+                  Icons.check_rounded,
+                  color: theme.colorScheme.onPrimary,
+                  size: 18,
+                ),
+                label: Text(
+                  'Save',
+                  style: TextStyle(
+                    color: theme.colorScheme.onPrimary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ],
             flexibleSpace: FlexibleSpaceBar(
@@ -157,8 +187,9 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
                           width: 52,
                           height: 52,
                           decoration: BoxDecoration(
-                            color: theme.colorScheme.onPrimary
-                                .withValues(alpha: 0.2),
+                            color: theme.colorScheme.onPrimary.withValues(
+                              alpha: 0.2,
+                            ),
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Icon(
@@ -178,8 +209,9 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
                               Text(
                                 isNew ? 'New Lead' : 'Edit Lead',
                                 style: theme.textTheme.labelMedium?.copyWith(
-                                  color: theme.colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
+                                  color: theme.colorScheme.onPrimary.withValues(
+                                    alpha: 0.8,
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -187,8 +219,7 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
                                 isNew
                                     ? 'Fill in the details below'
                                     : _nameController.text,
-                                style:
-                                    theme.textTheme.titleLarge?.copyWith(
+                                style: theme.textTheme.titleLarge?.copyWith(
                                   color: theme.colorScheme.onPrimary,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -205,7 +236,6 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
             ),
           ),
 
-          // ── Form body ────────────────────────────────────────────
           SliverToBoxAdapter(
             child: Form(
               key: _formKey,
@@ -222,22 +252,102 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
                         decoration: InputDecoration(
                           labelText: 'Lead Name',
                           hintText: 'Enter lead name',
-                          prefixIcon:
-                              const Icon(Icons.person_outline),
+                          prefixIcon: const Icon(Icons.person_outline),
                           border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                           filled: true,
-                          fillColor:
-                              Theme.of(context).colorScheme.surface,
+                          fillColor: theme.colorScheme.surface,
                         ),
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty)
-                                ? 'Lead name is required'
-                                : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Lead name is required'
+                            : null,
                       ),
                     ),
                     const SizedBox(height: 14),
-
+                    // Task Assign card
+                    _FormCard(
+                      title: 'Task Assign',
+                      icon: Icons.task_alt_outlined,
+                      subtitle: 'Select one or more tasks',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _newTaskController,
+                                  textInputAction: TextInputAction.done,
+                                  onSubmitted: (_) => _addCustomTask(),
+                                  decoration: InputDecoration(
+                                    hintText: 'New task name...',
+                                    prefixIcon: const Icon(
+                                      Icons.edit_note_outlined,
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    filled: true,
+                                    fillColor: theme.colorScheme.surface,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      vertical: 12,
+                                      horizontal: 12,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              FilledButton.icon(
+                                onPressed: _addCustomTask,
+                                icon: const Icon(Icons.add, size: 18),
+                                label: const Text('Add'),
+                                style: FilledButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 14,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          _TaskMultiSelect(
+                            options: _availableTaskOptions,
+                            selected: _selectedTasks,
+                            onChanged: (tasks) => setState(() {
+                              _selectedTasks.clear();
+                              _selectedTasks.addAll(tasks);
+                            }),
+                          ),
+                          if (_selectedTasks.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8, left: 2),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.warning_amber_rounded,
+                                    size: 13,
+                                    color: theme.colorScheme.error,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Please select at least one task',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: theme.colorScheme.error,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     // Assign Users card
                     _FormCard(
                       title: 'Assign Users',
@@ -254,22 +364,20 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
                           ),
                           if (_selectedUsers.isEmpty)
                             Padding(
-                              padding:
-                                  const EdgeInsets.only(top: 8, left: 2),
+                              padding: const EdgeInsets.only(top: 8, left: 2),
                               child: Row(
                                 children: [
-                                  Icon(Icons.warning_amber_rounded,
-                                      size: 13,
-                                      color:
-                                          Theme.of(context).colorScheme.error),
+                                  Icon(
+                                    Icons.warning_amber_rounded,
+                                    size: 13,
+                                    color: theme.colorScheme.error,
+                                  ),
                                   const SizedBox(width: 4),
                                   Text(
                                     'Please assign at least one user',
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .error,
+                                      color: theme.colorScheme.error,
                                     ),
                                   ),
                                 ],
@@ -312,28 +420,32 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
                           if (_startDate != null && _endDate != null) ...[
                             const SizedBox(height: 14),
                             _DurationSummary(
-                                start: _startDate!, end: _endDate!),
+                              start: _startDate!,
+                              end: _endDate!,
+                            ),
                           ],
                         ],
                       ),
                     ),
                     const SizedBox(height: 28),
 
-                    // Save button
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
                         onPressed: _onSave,
                         icon: const Icon(Icons.save_outlined),
-                        label: const Text('Save Lead',
-                            style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold)),
+                        label: const Text(
+                          'Save Lead',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                         style: FilledButton.styleFrom(
-                          padding:
-                              const EdgeInsets.symmetric(vertical: 16),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                       ),
                     ),
@@ -370,8 +482,7 @@ class _FormCard extends StatelessWidget {
     return Card(
       elevation: 2,
       shadowColor: Colors.black.withValues(alpha: 0.08),
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -385,23 +496,30 @@ class _FormCard extends StatelessWidget {
                     color: theme.colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(icon,
-                      size: 16,
-                      color: theme.colorScheme.onPrimaryContainer),
+                  child: Icon(
+                    icon,
+                    size: 16,
+                    color: theme.colorScheme.onPrimaryContainer,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.bold)),
+                      Text(
+                        title,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       if (subtitle != null)
-                        Text(subtitle!,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                                color:
-                                    theme.colorScheme.onSurfaceVariant)),
+                        Text(
+                          subtitle!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -444,13 +562,13 @@ class _DatePickerField extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         decoration: BoxDecoration(
           color: hasDate
               ? theme.colorScheme.primary.withValues(alpha: 0.06)
-              : theme.colorScheme.surfaceContainerHighest
-                  .withValues(alpha: 0.5),
+              : theme.colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.5,
+                ),
           border: Border.all(
             color: hasDate
                 ? theme.colorScheme.primary
@@ -461,22 +579,26 @@ class _DatePickerField extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(icon,
-                size: 18,
-                color: hasDate
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.onSurfaceVariant),
+            Icon(
+              icon,
+              size: 18,
+              color: hasDate
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: hasDate
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurfaceVariant,
-                      )),
+                  Text(
+                    label,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: hasDate
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     hasDate ? fmt(date!) : 'Select',
@@ -490,11 +612,13 @@ class _DatePickerField extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.arrow_drop_down_rounded,
-                size: 20,
-                color: hasDate
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.arrow_drop_down_rounded,
+              size: 20,
+              color: hasDate
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
           ],
         ),
       ),
@@ -532,42 +656,136 @@ class _DurationSummary extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.timelapse_rounded,
-              size: 20,
-              color: theme.colorScheme.onPrimaryContainer),
+          Icon(
+            Icons.timelapse_rounded,
+            size: 20,
+            color: theme.colorScheme.onPrimaryContainer,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Duration',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onPrimaryContainer)),
-                Text(label,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.onPrimaryContainer,
-                    )),
+                Text(
+                  'Duration',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onPrimaryContainer,
+                  ),
+                ),
+                Text(
+                  label,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: theme.colorScheme.onPrimaryContainer,
+                  ),
+                ),
               ],
             ),
           ),
           Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: theme.colorScheme.onPrimaryContainer
-                  .withValues(alpha: 0.15),
+              color: theme.colorScheme.onPrimaryContainer.withValues(
+                alpha: 0.15,
+              ),
               borderRadius: BorderRadius.circular(20),
             ),
-            child: Text('$days days',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.onPrimaryContainer,
-                )),
+            child: Text(
+              '$days days',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: theme.colorScheme.onPrimaryContainer,
+              ),
+            ),
           ),
         ],
       ),
+    );
+  }
+}
+
+// ── Task multi-select ───────────────────────────────────────────────────────
+
+class _TaskMultiSelect extends StatelessWidget {
+  final List<String> options;
+  final List<String> selected;
+  final ValueChanged<List<String>> onChanged;
+
+  const _TaskMultiSelect({
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 10,
+      children: options.map((task) {
+        final isSelected = selected.contains(task);
+        return GestureDetector(
+          onTap: () {
+            final updated = List<String>.from(selected);
+            isSelected ? updated.remove(task) : updated.add(task);
+            onChanged(updated);
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? theme.colorScheme.secondary
+                  : theme.colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(
+                color: isSelected
+                    ? theme.colorScheme.secondary
+                    : theme.colorScheme.outline.withValues(alpha: 0.4),
+              ),
+              boxShadow: isSelected
+                  ? [
+                      BoxShadow(
+                        color: theme.colorScheme.secondary.withValues(
+                          alpha: 0.3,
+                        ),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isSelected
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked,
+                  size: 14,
+                  color: isSelected
+                      ? theme.colorScheme.onSecondary
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  task,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: isSelected
+                        ? theme.colorScheme.onSecondary
+                        : theme.colorScheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
     );
   }
 }
@@ -602,8 +820,7 @@ class _UserMultiSelect extends StatelessWidget {
           },
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(
-                horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: isSelected
                   ? theme.colorScheme.primary
@@ -617,11 +834,10 @@ class _UserMultiSelect extends StatelessWidget {
               boxShadow: isSelected
                   ? [
                       BoxShadow(
-                        color: theme.colorScheme.primary
-                            .withValues(alpha: 0.3),
+                        color: theme.colorScheme.primary.withValues(alpha: 0.3),
                         blurRadius: 6,
                         offset: const Offset(0, 2),
-                      )
+                      ),
                     ]
                   : null,
             ),
@@ -631,10 +847,8 @@ class _UserMultiSelect extends StatelessWidget {
                 CircleAvatar(
                   radius: 11,
                   backgroundColor: isSelected
-                      ? theme.colorScheme.onPrimary
-                          .withValues(alpha: 0.25)
-                      : theme.colorScheme.primary
-                          .withValues(alpha: 0.15),
+                      ? theme.colorScheme.onPrimary.withValues(alpha: 0.25)
+                      : theme.colorScheme.primary.withValues(alpha: 0.15),
                   child: Text(
                     user[0],
                     style: TextStyle(
@@ -659,9 +873,11 @@ class _UserMultiSelect extends StatelessWidget {
                 ),
                 if (isSelected) ...[
                   const SizedBox(width: 6),
-                  Icon(Icons.check_rounded,
-                      size: 14,
-                      color: theme.colorScheme.onPrimary),
+                  Icon(
+                    Icons.check_rounded,
+                    size: 14,
+                    color: theme.colorScheme.onPrimary,
+                  ),
                 ],
               ],
             ),
@@ -671,4 +887,3 @@ class _UserMultiSelect extends StatelessWidget {
     );
   }
 }
-

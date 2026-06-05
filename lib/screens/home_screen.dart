@@ -25,11 +25,7 @@ class _HomeAppBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final totalLeads = sampleLeads.length;
-    final activeUsers = assignedUsers().length;
-    final newLeads = sampleLeads
-        .where((l) => l.status == LeadStatus.new_)
-        .length;
+    final activeUsers = sampleUsers.where((u) => u.isActive).length;
 
     return SliverAppBar(
       expandedHeight: 200,
@@ -53,7 +49,6 @@ class _HomeAppBar extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Top row — title + avatar
                   Row(
                     children: [
                       Expanded(
@@ -63,9 +58,8 @@ class _HomeAppBar extends StatelessWidget {
                             Text(
                               'Good day 👋',
                               style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onPrimary.withValues(
-                                  alpha: 0.8,
-                                ),
+                                color: theme.colorScheme.onPrimary
+                                    .withValues(alpha: 0.8),
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -81,9 +75,8 @@ class _HomeAppBar extends StatelessWidget {
                       ),
                       CircleAvatar(
                         radius: 22,
-                        backgroundColor: theme.colorScheme.onPrimary.withValues(
-                          alpha: 0.2,
-                        ),
+                        backgroundColor: theme.colorScheme.onPrimary
+                            .withValues(alpha: 0.2),
                         child: Icon(
                           Icons.person_rounded,
                           color: theme.colorScheme.onPrimary,
@@ -93,15 +86,8 @@ class _HomeAppBar extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 20),
-                  // Stats row
                   Row(
                     children: [
-                      _StatPill(
-                        label: 'Total Leads',
-                        value: '$totalLeads',
-                        icon: Icons.leaderboard_outlined,
-                      ),
-                      const SizedBox(width: 10),
                       _StatPill(
                         label: 'Active Users',
                         value: '$activeUsers',
@@ -109,9 +95,9 @@ class _HomeAppBar extends StatelessWidget {
                       ),
                       const SizedBox(width: 10),
                       _StatPill(
-                        label: 'New',
-                        value: '$newLeads',
-                        icon: Icons.fiber_new_outlined,
+                        label: 'Total Users',
+                        value: '${sampleUsers.length}',
+                        icon: Icons.group_outlined,
                       ),
                     ],
                   ),

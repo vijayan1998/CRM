@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import '../data/leads_data.dart';
+import '../data/lead_store.dart';
 import '../data/tracking_store.dart';
 
 class UserDetailsScreen extends StatefulWidget {
-  final List<Lead> leads;
-  const UserDetailsScreen({super.key, required this.leads});
+  final List<SavedLead> savedLeads;
+  const UserDetailsScreen({super.key, required this.savedLeads});
 
   @override
   State<UserDetailsScreen> createState() => _UserDetailsScreenState();
@@ -13,20 +13,32 @@ class UserDetailsScreen extends StatefulWidget {
 class _UserDetailsScreenState extends State<UserDetailsScreen> {
   final _formKey = GlobalKey<FormState>();
   final _dateController = TextEditingController();
+  final _leadNameController = TextEditingController();
   final _nameController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _startTimeController = TextEditingController();
   final _endTimeController = TextEditingController();
   DateTime? _selectedDate;
-  Lead? _selectedLead;
+  String? _selectedTask;
   String? _selectedPriority;
   String? _selectedStatus;
   TimeOfDay? _startTime;
   TimeOfDay? _endTime;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.savedLeads.isNotEmpty) {
+      _leadNameController.text = widget.savedLeads
+          .map((l) => l.name)
+          .join(', ');
+    }
+  }
+
+  @override
   void dispose() {
     _dateController.dispose();
+    _leadNameController.dispose();
     _nameController.dispose();
     _descriptionController.dispose();
     _startTimeController.dispose();
@@ -98,7 +110,8 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
     TrackingStore.instance.add(
       TrackingRecord(
         date: _dateController.text,
-        leadName: _selectedLead?.name ?? '',
+        leadName: _leadNameController.text.trim(),
+        taskName: _selectedTask ?? '',
         name: _nameController.text.trim(),
         description: _descriptionController.text.trim(),
         priority: _selectedPriority ?? '',
@@ -169,16 +182,35 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                 validator: (v) =>
                     (v == null || v.isEmpty) ? 'Please select a date' : null,
               ),
-              const SizedBox(height: 24),
-
-              // Leads dropdown
+              const SizedBox(height: 10),
+              // Lead name field
               _SectionLabel('Leads'),
               const SizedBox(height: 10),
-              DropdownButtonFormField<Lead>(
-                initialValue: _selectedLead,
+              TextFormField(
+                readOnly: true,
+                controller: _leadNameController,
+                textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
-                  labelText: 'Select Lead',
+                  labelText: 'Lead Name',
+                  hintText: 'Enter Lead Name',
                   prefixIcon: const Icon(Icons.assignment_outlined),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Lead name is required'
+                    : null,
+              ),
+              const SizedBox(height: 16),
+              // Task dropdown
+              _SectionLabel('Task'),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: _selectedTask,
+                decoration: InputDecoration(
+                  labelText: 'Select Task',
+                  prefixIcon: const Icon(Icons.task_alt_outlined),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -187,37 +219,27 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                     vertical: 14,
                   ),
                 ),
-                items: widget.leads.map((lead) {
-                  return DropdownMenuItem<Lead>(
-                    value: lead,
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 13,
-                          backgroundColor: lead.status.color.withValues(
-                            alpha: 0.15,
+                items: widget.savedLeads
+                    .expand((l) => l.tasks)
+                    .toSet()
+                    .map((task) => DropdownMenuItem(
+                          value: task,
+                          child: Row(
+                            children: [
+                              Icon(Icons.check_circle_outline,
+                                  size: 16,
+                                  color: Theme.of(context).colorScheme.secondary),
+                              const SizedBox(width: 8),
+                              Text(task,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w500)),
+                            ],
                           ),
-                          child: Text(
-                            lead.name[0],
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: lead.status.color,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          lead.name,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
-                onChanged: (lead) => setState(() => _selectedLead = lead),
-                validator: (v) => v == null ? 'Please select a lead' : null,
+                        ))
+                    .toList(),
+                onChanged: (v) => setState(() => _selectedTask = v),
+                validator: (v) =>
+                    v == null ? 'Please select a task' : null,
               ),
               const SizedBox(height: 12),
               // Description field

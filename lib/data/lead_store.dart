@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 class SavedLead {
   final String name;
+  final List<String> tasks;
   final List<String> assignedUsers;
   final DateTime startDate;
   final DateTime endDate;
@@ -9,6 +10,7 @@ class SavedLead {
 
   SavedLead({
     required this.name,
+    required this.tasks,
     required this.assignedUsers,
     required this.startDate,
     required this.endDate,

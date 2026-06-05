@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 class TrackingRecord {
   final String date;
   final String leadName;
+  final String taskName;
   final String name;
   final String description;
   final String priority;
@@ -15,6 +16,7 @@ class TrackingRecord {
   TrackingRecord({
     required this.date,
     required this.leadName,
+    required this.taskName,
     required this.name,
     required this.description,
     required this.priority,

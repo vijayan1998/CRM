@@ -12,11 +12,9 @@ class AdminTab extends StatefulWidget {
 class _AdminTabState extends State<AdminTab> {
   final _searchController = TextEditingController();
   LeadStatus? _filterStatus;
-  List<Lead> _filtered = List<Lead>.from(sampleLeads);
+  final List<Lead> _leads = [];
+  List<Lead> _filtered = [];
   Lead? _selectedLead;
-  final List<Lead> _addedLeads = [];
-
-  List<Lead> get _allLeads => [...sampleLeads, ..._addedLeads];
 
   @override
   void dispose() {
@@ -27,7 +25,7 @@ class _AdminTabState extends State<AdminTab> {
   void _applyFilter() {
     final query = _searchController.text.toLowerCase();
     setState(() {
-      _filtered = _allLeads.where((l) {
+      _filtered = _leads.where((l) {
         final matchesQuery =
             query.isEmpty ||
             l.name.toLowerCase().contains(query) ||
@@ -42,8 +40,7 @@ class _AdminTabState extends State<AdminTab> {
 
   void _addLead(Lead lead) {
     setState(() {
-      _addedLeads.add(lead);
-      _filtered = _allLeads; // refresh list
+      _leads.add(lead);
       _applyFilter();
     });
   }
@@ -61,10 +58,7 @@ class _AdminTabState extends State<AdminTab> {
     setState(() => _selectedLead = lead);
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => LeadDetailScreen(
-          leadName: lead.name,
-          initialAssignedTo: lead.assignedTo,
-        ),
+        builder: (_) => LeadDetailScreen(leadName: lead.name),
       ),
     );
     if (mounted) setState(() => _selectedLead = null);
@@ -297,24 +291,7 @@ class _LeadTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     _StatusBadge(status: lead.status),
-                    const SizedBox(height: 6),
-                    // Row(
-                    //   children: [
-                    //     Icon(
-                    //       Icons.person_outline,
-                    //       size: 12,
-                    //       color: theme.colorScheme.onSurfaceVariant,
-                    //     ),
-                    //     const SizedBox(width: 3),
-                    //     Text(
-                    //       lead.assignedTo,
-                    //       style: theme.textTheme.labelSmall?.copyWith(
-                    //         color: theme.colorScheme.onSurfaceVariant,
-                    //       ),
-                    //     ),
-                    //   ],
-                    // ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 10),
                     Icon(
                       Icons.chevron_right_rounded,
                       size: 18,
@@ -414,12 +391,14 @@ class _AddLeadSheet extends StatefulWidget {
 class _AddLeadSheetState extends State<_AddLeadSheet> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _companyNameController = TextEditingController();
   final _emailController = TextEditingController();
   bool _isSaving = false;
 
   @override
   void dispose() {
     _nameController.dispose();
+    _companyNameController.dispose();
     _emailController.dispose();
     super.dispose();
   }
@@ -430,11 +409,10 @@ class _AddLeadSheetState extends State<_AddLeadSheet> {
 
     final newLead = Lead(
       name: _nameController.text.trim(),
+      company: _companyNameController.text.trim(),
       email: _emailController.text.trim(),
-      company: '',
       phone: '',
       status: LeadStatus.new_,
-      assignedTo: '',
     );
 
     widget.onSave(newLead);
@@ -444,8 +422,7 @@ class _AddLeadSheetState extends State<_AddLeadSheet> {
       SnackBar(
         content: Text('Lead "${_nameController.text.trim()}" added!'),
         behavior: SnackBarBehavior.floating,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }
@@ -465,7 +442,6 @@ class _AddLeadSheetState extends State<_AddLeadSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Handle bar
           Center(
             child: Container(
               margin: const EdgeInsets.symmetric(vertical: 12),
@@ -477,8 +453,6 @@ class _AddLeadSheetState extends State<_AddLeadSheet> {
               ),
             ),
           ),
-
-          // Header
           Row(
             children: [
               Container(
@@ -487,39 +461,46 @@ class _AddLeadSheetState extends State<_AddLeadSheet> {
                   color: theme.colorScheme.primaryContainer,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Icons.add_business_outlined,
-                    size: 20,
-                    color: theme.colorScheme.onPrimaryContainer),
+                child: Icon(
+                  Icons.add_business_outlined,
+                  size: 20,
+                  color: theme.colorScheme.onPrimaryContainer,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Add New Lead',
-                        style: theme.textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.bold)),
-                    Text('Fill in the lead details',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant)),
+                    Text(
+                      'Add New Lead',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      'Fill in the lead details',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ],
                 ),
               ),
               IconButton(
                 onPressed: () => Navigator.of(context).pop(),
-                icon: Icon(Icons.close,
-                    color: theme.colorScheme.onSurfaceVariant),
+                icon: Icon(
+                  Icons.close,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 20),
-
-          // Form
           Form(
             key: _formKey,
             child: Column(
               children: [
-                // Lead Name
                 TextFormField(
                   controller: _nameController,
                   textInputAction: TextInputAction.next,
@@ -528,18 +509,32 @@ class _AddLeadSheetState extends State<_AddLeadSheet> {
                     hintText: 'Enter lead name',
                     prefixIcon: const Icon(Icons.person_outline),
                     border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     filled: true,
                     fillColor: theme.colorScheme.surfaceContainerLow,
                   ),
                   validator: (v) =>
-                      (v == null || v.trim().isEmpty)
-                          ? 'Lead name is required'
-                          : null,
+                      (v == null || v.trim().isEmpty) ? 'Lead name is required' : null,
                 ),
                 const SizedBox(height: 14),
-
-                // Email
+                TextFormField(
+                  controller: _companyNameController,
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(
+                    labelText: 'Company Name',
+                    hintText: 'Enter company name',
+                    prefixIcon: const Icon(Icons.business_outlined),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    filled: true,
+                    fillColor: theme.colorScheme.surfaceContainerLow,
+                  ),
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? 'Company name is required' : null,
+                ),
+                const SizedBox(height: 14),
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
@@ -550,14 +545,13 @@ class _AddLeadSheetState extends State<_AddLeadSheet> {
                     hintText: 'Enter email address',
                     prefixIcon: const Icon(Icons.email_outlined),
                     border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     filled: true,
                     fillColor: theme.colorScheme.surfaceContainerLow,
                   ),
                   validator: (v) {
-                    if (v == null || v.trim().isEmpty) {
-                      return 'Email is required';
-                    }
+                    if (v == null || v.trim().isEmpty) return 'Email is required';
                     if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(v)) {
                       return 'Enter a valid email';
                     }
@@ -565,8 +559,6 @@ class _AddLeadSheetState extends State<_AddLeadSheet> {
                   },
                 ),
                 const SizedBox(height: 20),
-
-                // Save button
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
@@ -575,15 +567,18 @@ class _AddLeadSheetState extends State<_AddLeadSheet> {
                         ? const SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2))
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Icon(Icons.check_rounded),
-                    label: const Text('Save Lead',
-                        style: TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.bold)),
+                    label: const Text(
+                      'Save Lead',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                    ),
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),

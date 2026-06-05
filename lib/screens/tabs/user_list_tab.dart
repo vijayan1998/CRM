@@ -20,29 +20,25 @@ class _UserListTabState extends State<UserListTab> {
     super.dispose();
   }
 
-  /// Combine users from static data + users assigned to store leads.
   List<AppUser> _buildUserList() {
     final storeNames = LeadStore.instance.assignedUserNames;
 
-    // Existing sample users who have sample leads OR store leads
-    final existing = sampleUsers.where((u) {
-      final hasStaticLead = leadsForUser(u.firstName).isNotEmpty;
-      final hasStoreLead = storeNames.contains(u.firstName);
-      return hasStaticLead || hasStoreLead;
-    }).toList();
+    final existing = sampleUsers
+        .where((u) => storeNames.contains(u.firstName))
+        .toList();
 
-    // Users in the store but NOT in sampleUsers (new names)
     final existingNames = sampleUsers.map((u) => u.firstName).toSet();
-    final extraNames =
-        storeNames.where((n) => !existingNames.contains(n)).toSet();
-    final extra = extraNames
-        .map((n) => AppUser(
-              firstName: n,
-              fullName: n,
-              email: '',
-              role: 'Agent',
-              isActive: true,
-            ))
+    final extra = storeNames
+        .where((n) => !existingNames.contains(n))
+        .map(
+          (n) => AppUser(
+            firstName: n,
+            fullName: n,
+            email: '',
+            role: 'Agent',
+            isActive: true,
+          ),
+        )
         .toList();
 
     return [...existing, ...extra];
@@ -52,10 +48,12 @@ class _UserListTabState extends State<UserListTab> {
     if (_query.isEmpty) return users;
     final q = _query.toLowerCase();
     return users
-        .where((u) =>
-            u.fullName.toLowerCase().contains(q) ||
-            u.email.toLowerCase().contains(q) ||
-            u.role.toLowerCase().contains(q))
+        .where(
+          (u) =>
+              u.fullName.toLowerCase().contains(q) ||
+              u.email.toLowerCase().contains(q) ||
+              u.role.toLowerCase().contains(q),
+        )
         .toList();
   }
 
@@ -77,9 +75,12 @@ class _UserListTabState extends State<UserListTab> {
                   hintText: 'Search users...',
                   prefixIcon: const Icon(Icons.search),
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   contentPadding: const EdgeInsets.symmetric(
-                      vertical: 0, horizontal: 12),
+                    vertical: 0,
+                    horizontal: 12,
+                  ),
                   suffixIcon: _query.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.clear),
@@ -93,17 +94,14 @@ class _UserListTabState extends State<UserListTab> {
               ),
             ),
             Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Row(
                 children: [
                   Text(
                     '${users.length} user${users.length == 1 ? '' : 's'}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurfaceVariant,
-                        ),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -112,17 +110,16 @@ class _UserListTabState extends State<UserListTab> {
               child: users.isEmpty
                   ? const Center(child: Text('No users found'))
                   : ListView.builder(
-                      padding:
-                          const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                       itemCount: users.length,
                       itemBuilder: (context, index) {
                         final user = users[index];
-                        final staticLeads = leadsForUser(user.firstName);
-                        final savedLeads =
-                            LeadStore.instance.leadsForUser(user.firstName);
+                        final savedLeads = LeadStore.instance.leadsForUser(
+                          user.firstName,
+                        );
                         return _UserCard(
                           user: user,
-                          leads: staticLeads,
+                          leads: const [],
                           savedLeads: savedLeads,
                         );
                       },
@@ -158,14 +155,12 @@ class _UserCard extends StatelessWidget {
       elevation: 3,
       color: Colors.white,
       shadowColor: Colors.black.withValues(alpha: 0.1),
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => UserDetailsScreen(leads: leads),
-          ),
+              builder: (_) => UserDetailsScreen(savedLeads: savedLeads)),
         ),
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -192,24 +187,31 @@ class _UserCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(user.fullName,
-                            style: theme.textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w700)),
+                        Text(
+                          user.fullName,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                         if (user.email.isNotEmpty)
-                          Text(user.email,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                  color:
-                                      theme.colorScheme.onSurfaceVariant)),
+                          Text(
+                            user.email,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
                       ],
                     ),
                   ),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(user.role,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                              color:
-                                  theme.colorScheme.onSurfaceVariant)),
+                      Text(
+                        user.role,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
                       const SizedBox(height: 4),
                       _ActiveBadge(isActive: user.isActive),
                     ],
@@ -223,14 +225,18 @@ class _UserCard extends StatelessWidget {
               // Lead count
               Row(
                 children: [
-                  Icon(Icons.assignment_outlined,
-                      size: 14, color: theme.colorScheme.primary),
+                  Icon(
+                    Icons.assignment_outlined,
+                    size: 14,
+                    color: theme.colorScheme.primary,
+                  ),
                   const SizedBox(width: 6),
                   Text(
                     '$totalCount lead${totalCount == 1 ? '' : 's'} assigned',
                     style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.primary),
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.primary,
+                    ),
                   ),
                 ],
               ),
@@ -241,20 +247,17 @@ class _UserCard extends StatelessWidget {
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
-                  children:
-                      leads.map((l) => _LeadChip(name: l.name, color: l.status.color)).toList(),
-                ),
-
-              // Saved lead chips (from LeadDetailScreen)
-              if (savedLeads.isNotEmpty) ...[
-                if (leads.isNotEmpty) const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: savedLeads
-                      .map((l) => _SavedLeadChip(lead: l))
+                  children: leads
+                      .map(
+                        (l) => _LeadChip(name: l.name, color: l.status.color),
+                      )
                       .toList(),
                 ),
+
+              // Saved leads with tasks
+              if (savedLeads.isNotEmpty) ...[
+                if (leads.isNotEmpty) const SizedBox(height: 6),
+                ...savedLeads.map((l) => _SavedLeadRow(lead: l)),
               ],
             ],
           ),
@@ -286,18 +289,21 @@ class _LeadChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-                width: 6,
-                height: 6,
-                decoration:
-                    BoxDecoration(color: color, shape: BoxShape.circle)),
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
             const SizedBox(width: 5),
             Flexible(
-              child: Text(name,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 12,
-                      color: color,
-                      fontWeight: FontWeight.w600)),
+              child: Text(
+                name,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ],
         ),
@@ -306,41 +312,96 @@ class _LeadChip extends StatelessWidget {
   }
 }
 
-class _SavedLeadChip extends StatelessWidget {
+class _SavedLeadRow extends StatelessWidget {
   final SavedLead lead;
-  const _SavedLeadChip({required this.lead});
+  const _SavedLeadRow({required this.lead});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 200),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.primaryContainer,
-          border: Border.all(
-              color: theme.colorScheme.primary.withValues(alpha: 0.4)),
-          borderRadius: BorderRadius.circular(20),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primaryContainer.withValues(alpha: 0.4),
+        border: Border.all(
+          color: theme.colorScheme.primary.withValues(alpha: 0.25),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.bookmark_outline,
-                size: 11, color: theme.colorScheme.primary),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                lead.name,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 12,
-                    color: theme.colorScheme.onPrimaryContainer,
-                    fontWeight: FontWeight.w600),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.bookmark_rounded,
+                size: 13,
+                color: theme.colorScheme.primary,
               ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  lead.name,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (lead.tasks.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: lead.tasks
+                  .map((task) => _TaskChip(name: task))
+                  .toList(),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TaskChip extends StatelessWidget {
+  final String name;
+  const _TaskChip({required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: theme.colorScheme.secondary.withValues(alpha: 0.4),
         ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.task_alt_rounded,
+            size: 11,
+            color: theme.colorScheme.secondary,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            name,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.onSecondaryContainer,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -365,9 +426,10 @@ class _ActiveBadge extends StatelessWidget {
       child: Text(
         isActive ? 'Active' : 'Inactive',
         style: TextStyle(
-            fontSize: 11,
-            color: isActive ? Colors.green : Colors.grey,
-            fontWeight: FontWeight.w600),
+          fontSize: 11,
+          color: isActive ? Colors.green : Colors.grey,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
